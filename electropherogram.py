@@ -11,14 +11,17 @@ import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
 from Bio import SeqIO
 
-COLORS = {'A': '#00a000', 'C': '#0000ff', 'G': '#000000', 'T': '#ff0000'}
+COLORS = {'A': '#00a000', 'C': '#0000ff', 'G': '#000000', 'T': '#ff0000', 'N': '#888888'}
 PANELS_PER_PAGE = 6
 SCANS_PER_PANEL = 1300
+LABEL_EVERY = 11
 
 
 def render(ab1_path, pdf_path):
     record = SeqIO.read(ab1_path, 'abi')
     abif = record.annotations['abif_raw']
+    calls = str(record.seq)
+    peaks = np.array(abif['PLOC2'])
     order = abif['FWO_1'].decode()
     traces = {base: np.array(abif[f'DATA{9 + i}'], dtype=float) for i, base in enumerate(order)}
 
@@ -31,11 +34,11 @@ def render(ab1_path, pdf_path):
     with PdfPages(pdf_path) as pdf:
         for page in pages:
             fig = plt.figure(figsize=(11, 8.5))
-            top, bottom = 0.95, 0.05
+            top, bottom = 0.92, 0.05
             height = (top - bottom) / PANELS_PER_PAGE
             for slot, x0 in enumerate(page):
                 x1 = x0 + SCANS_PER_PANEL
-                ax = fig.add_axes([0.06, top - (slot + 1) * height + 0.004, 0.92, height * 0.85])
+                ax = fig.add_axes([0.06, top - (slot + 1) * height + 0.004, 0.92, height * 0.68])
                 xs = np.arange(x0, min(x1, len(traces['A'])))
                 for base in 'GATC':
                     ax.plot(xs, traces[base][xs], color=COLORS[base], lw=0.7)
@@ -45,6 +48,16 @@ def render(ab1_path, pdf_path):
                 ax.set_xticks([])
                 for side in ('top', 'right'):
                     ax.spines[side].set_visible(False)
+
+                # Base calls and position numbers above the panel
+                in_panel = np.where((peaks >= x0) & (peaks < x1))[0]
+                for i in in_panel:
+                    base = calls[i] if calls[i] in COLORS else 'N'
+                    ax.text(peaks[i], y_max * 1.27, base, color=COLORS[base], ha='center', va='bottom',
+                            fontsize=6.5, family='monospace', clip_on=False)
+                    if i % LABEL_EVERY == 0:
+                        ax.text(peaks[i], y_max * 1.04, str(i + 1), ha='center', va='bottom',
+                                fontsize=6.5, clip_on=False)
             pdf.savefig(fig)
             plt.close(fig)
     return len(pages)
