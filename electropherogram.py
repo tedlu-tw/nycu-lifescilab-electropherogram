@@ -25,10 +25,10 @@ def render(ab1_path, pdf_path):
     order = abif['FWO_1'].decode()
     traces = {base: np.array(abif[f'DATA{9 + i}'], dtype=float) for i, base in enumerate(order)}
 
-    start = int(abif.get('ASPt2', abif.get('ASPt1', 0)))
     y_max = max(trace.max() for trace in traces.values())
 
-    panel_starts = list(range(start, len(traces['A']), SCANS_PER_PANEL))
+    # Processed traces (DATA9-12) and PLOC2 are indexed from the analysis start, so panels run from 0
+    panel_starts = list(range(0, len(traces['A']), SCANS_PER_PANEL))
     pages = [panel_starts[i:i + PANELS_PER_PAGE] for i in range(0, len(panel_starts), PANELS_PER_PAGE)]
 
     with PdfPages(pdf_path) as pdf:
