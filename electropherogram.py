@@ -17,12 +17,17 @@ SCANS_PER_PANEL = 1300
 LABEL_EVERY = 11
 
 
+def text(abif, key, default=''):
+    value = abif.get(key, default)
+    return value.decode(errors='ignore').strip() if isinstance(value, bytes) else value
+
+
 def render(ab1_path, pdf_path):
     record = SeqIO.read(ab1_path, 'abi')
     abif = record.annotations['abif_raw']
-    calls = str(record.seq)
+    calls = text(abif, 'PBAS2') or str(record.seq)
     peaks = np.array(abif['PLOC2'])
-    order = abif['FWO_1'].decode()
+    order = text(abif, 'FWO_1')
     traces = {base: np.array(abif[f'DATA{9 + i}'], dtype=float) for i, base in enumerate(order)}
 
 
