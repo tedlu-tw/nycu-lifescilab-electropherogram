@@ -25,7 +25,11 @@ def render(ab1_path, pdf_path):
     order = abif['FWO_1'].decode()
     traces = {base: np.array(abif[f'DATA{9 + i}'], dtype=float) for i, base in enumerate(order)}
 
-    y_max = max(trace.max() for trace in traces.values())
+
+    # One y scale for the whole document, set by the tall peaks in the called region
+    called_heights = np.array([max(traces[b][p] for b in 'ACGT') for p in peaks])
+    y_max = float(np.percentile(called_heights, 98)) if len(called_heights) else 1000.0
+    y_max = max(100.0, round(y_max))
 
     # Processed traces (DATA9-12) and PLOC2 are indexed from the analysis start, so panels run from 0
     panel_starts = list(range(0, len(traces['A']), SCANS_PER_PANEL))
@@ -44,6 +48,7 @@ def render(ab1_path, pdf_path):
                     ax.plot(xs, traces[base][xs], color=COLORS[base], lw=0.7)
                 ax.set_xlim(x0, x1)
                 ax.set_ylim(0, y_max)
+                ax.set_yticks([0, y_max // 2, y_max])
                 ax.tick_params(axis='y', labelsize=7, length=0)
                 ax.set_xticks([])
                 for side in ('top', 'right'):
@@ -60,7 +65,7 @@ def render(ab1_path, pdf_path):
                                 fontsize=6.5, clip_on=False)
             pdf.savefig(fig)
             plt.close(fig)
-    return len(pages)
+    return len(pages), y_max
 
 
 if __name__ == '__main__':
